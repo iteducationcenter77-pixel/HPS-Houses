@@ -236,6 +236,40 @@ export const actions = {
     },
   },
 
+  // The competitions the screen's Latest results slide shows, in order, with their winners.
+  'slideshow.results': {
+    async run(db) {
+      const doc = await db.collection('admin_settings').findOne({ _id: 'slideshow' });
+      const { results: pick } = normalizeSlideshow(doc?.settings);
+      const houses = await db.collection('houses').find().toArray();
+      let comps;
+      if (pick.mode === 'chosen' && pick.ids.length) {
+        const found = await db.collection('competitions').find({ _id: { $in: pick.ids } }).toArray();
+        const byId = new Map(found.map((c) => [c._id, c]));
+        comps = pick.ids.map((id) => byId.get(id)).filter(Boolean);
+      } else {
+        comps = await db.collection('competitions')
+          .find({ status: 'completed' }).sort({ competition_date: -1, created_at: -1 }).limit(pick.count).toArray();
+      }
+      const withResults = await withWinners(db, comps, new Map(houses.map((h) => [h._id, h])));
+      return withResults.filter((c) => c.winners?.length);
+    },
+  },
+
+  // Admin → Slideshow: every competition, newest first, with how many results it has.
+  'slideshow.choices': {
+    admin: true,
+    async run(db) {
+      const comps = await db.collection('competitions')
+        .find({}, { projection: { name: 1, type: 1, competition_date: 1, status: 1, created_at: 1 } })
+        .sort({ competition_date: -1, created_at: -1 }).limit(300).toArray();
+      const counts = await db.collection('participation')
+        .aggregate([{ $group: { _id: '$competition_id', n: { $sum: 1 } } }]).toArray();
+      const results = new Map(counts.map((c) => [c._id, c.n]));
+      return comps.map((c) => ({ id: c._id, name: c.name, type: c.type || '', date: c.competition_date || '', status: c.status || '', results: results.get(c._id) || 0 }));
+    },
+  },
+
   'slideshow.update': {
     admin: true,
     async run(db, params) {

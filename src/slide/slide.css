@@ -158,6 +158,15 @@ body.is-idle, body.is-idle * { cursor: none !important; }
 
 /* ── Results ── */
 .sx-slide--results .sx-title { font-size: 76px; }
+/* "Result 2 of 4" when the slide goes through several competitions */
+.sx-pager { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; padding-bottom: 8px; }
+.sx-pager p { display: flex; align-items: baseline; gap: 10px; color: rgba(255, 255, 255, 0.6); font-size: 20px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+.sx-pager strong { color: var(--gold); font-family: var(--f-display); font-size: 64px; font-weight: 500; letter-spacing: 0; line-height: 1; }
+.sx-pager em { font-style: normal; }
+.sx-pager div { display: flex; gap: 8px; }
+.sx-pager i { width: 34px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); }
+.sx-pager i.is-done { background: rgba(233, 185, 73, 0.45); }
+.sx-pager i.is-on { width: 60px; background: var(--gold); box-shadow: 0 0 18px rgba(233, 185, 73, 0.6); }
 .sx-cats { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; align-content: start; }
 .sx-cats--1 { grid-template-columns: minmax(0, 1000px); justify-content: center; }
 .sx-cats--2 { grid-template-columns: repeat(2, 1fr); }

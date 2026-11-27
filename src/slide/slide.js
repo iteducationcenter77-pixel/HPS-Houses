@@ -25,6 +25,7 @@ const ONLY = params.get('slide'); // /slide?slide=leaderboard shows just that on
 const state = {
   site: SITE_DEFAULTS,
   dash: null,
+  results: null, // competitions for the Latest results slide, in order (null until loaded)
   settings: normalizeSlideshow(),
   version: undefined,
   sequence: [],
@@ -199,8 +200,15 @@ const RENDER = {
       </div>`;
   },
 
-  results() {
-    const comp = state.dash?.results?.[0];
+  results(slide = {}) {
+    const list = resultList();
+    const part = Math.min(slide.part || 0, Math.max(0, list.length - 1));
+    const comp = list[part];
+    const pager = list.length > 1 ? `
+      <div class="sx-pager" data-in>
+        <p><span>Result</span><strong>${part + 1}</strong><em>of ${list.length}</em></p>
+        <div>${list.map((_, i) => `<i class="${i === part ? 'is-on' : i < part ? 'is-done' : ''}"></i>`).join('')}</div>
+      </div>` : '';
     if (!comp) return `${head('Results', 'Latest results')}<p class="sx-empty" data-in>Results will appear here after the first competition.</p>`;
     const byCat = new Map();
     for (const w of comp.winners || []) {
@@ -229,7 +237,7 @@ const RENDER = {
     };
     const d = localDate(comp.competition_date);
     return `
-      ${head(`${comp.type || 'Competition'} · ${Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}`, comp.name)}
+      ${head(`${comp.status === 'completed' || !comp.status ? '' : 'Live · '}${comp.type || 'Competition'} · ${Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}`, comp.name, pager)}
       <div class="sx-cats sx-cats--${cols.length || 1}">
         ${(cols.length ? cols : ['']).map((n) => `
           <section class="sx-cat${n === GENERAL_CATEGORY ? ' sx-cat--general' : ''}" data-in>
@@ -366,7 +374,7 @@ function hasContent(key) {
   const d = state.dash;
   switch (key) {
     case 'notices': return (state.site.news?.items || []).some((n) => n.title);
-    case 'results': return Boolean(d?.results?.length);
+    case 'results': return resultList().length > 0;
     case 'upcoming': return Boolean(d?.upcoming?.length);
     case 'conduct': return Boolean(d?.adjustments?.length);
     case 'gallery': return (state.site.gallery?.items || []).some((x) => x.image);
@@ -448,8 +456,15 @@ function tickClock() {
 
 // ── Data and settings ──
 
+async function loadResults() {
+  try { state.results = await api('slideshow.results'); } catch { /* keep what is on screen */ }
+}
+
+/** The competitions the Latest results slide goes through, one after another. */
+const resultList = () => state.results || state.dash?.results?.slice(0, 1) || [];
+
 async function loadData() {
-  const [site, dash] = await Promise.allSettled([api('site.get'), api('dashboard.get')]);
+  const [site, dash] = await Promise.allSettled([api('site.get'), api('dashboard.get'), loadResults()]);
   if (site.status === 'fulfilled') state.site = site.value;
   if (dash.status === 'fulfilled') state.dash = dash.value;
   stage.classList.toggle('is-offline', dash.status !== 'fulfilled');
@@ -469,10 +484,18 @@ async function loadSettings() {
   }
 }
 
-function buildSequence() {
+/** The running order: enabled slides with something to show; Latest results gets one turn per competition. */
+function planSequence() {
   const on = state.settings.slides.filter((s) => s.enabled && (!ONLY || s.key === ONLY));
   const withContent = on.filter((s) => hasContent(s.key));
-  state.sequence = withContent.length ? withContent : on.length ? on : [{ key: 'welcome', seconds: 12, countdown: 0 }];
+  const base = withContent.length ? withContent : on.length ? on : [{ key: 'welcome', seconds: 12, countdown: 0 }];
+  const results = resultList().length;
+  return base.flatMap((s) => (s.key === 'results' && results > 1 ? Array.from({ length: results }, (_, part) => ({ ...s, part })) : [s]));
+}
+const signature = (seq) => seq.map((s) => `${s.key}${s.part ?? ''}`).join();
+
+function buildSequence() {
+  state.sequence = planSequence();
   // Keep running countdowns; start new ones; forget removed ones.
   const keep = new Map();
   for (const s of state.sequence) {
@@ -488,7 +511,7 @@ function buildSequence() {
 
 function drawProgress() {
   $('sx-progress').innerHTML = state.sequence.length > 1
-    ? state.sequence.map((s, i) => `<span class="${i < state.index ? 'is-done' : ''}"><i></i><b>${esc(typeOf(s.key)?.name || '')}</b></span>`).join('')
+    ? state.sequence.map((s, i) => `<span class="${i < state.index ? 'is-done' : ''}"><i></i><b>${esc(s.part !== undefined ? `Result ${s.part + 1}` : typeOf(s.key)?.name || '')}</b></span>`).join('')
     : '';
 }
 
@@ -815,26 +838,23 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
   // Rebuild the running order, staying on the current slide when it is still in it.
   const resequence = () => {
-    const key = state.sequence[state.index]?.key;
+    const cur = state.sequence[state.index];
     buildSequence();
-    const at = state.sequence.findIndex((s) => s.key === key);
+    let at = state.sequence.findIndex((s) => s.key === cur?.key && (s.part ?? 0) === (cur?.part ?? 0));
+    if (at < 0) at = state.sequence.findIndex((s) => s.key === cur?.key);
     if (at < 0) { state.holding = null; show(0); } else { state.index = at; drawProgress(); schedule(state.sequence[at].seconds); }
   };
-  const order = () => state.sequence.map((s) => s.key).join();
 
   setInterval(async () => {
     if (state.busy || state.holding) return;
-    if (await loadSettings()) { applyChrome(); resequence(); }
+    if (await loadSettings()) { await loadResults(); applyChrome(); resequence(); }
   }, SETTINGS_EVERY);
 
   setInterval(async () => {
     if (state.busy || state.holding) return;
     await loadData();
     // Slides with nothing to show come and go as content appears or disappears.
-    const was = order();
-    const on = state.settings.slides.filter((s) => s.enabled && (!ONLY || s.key === ONLY));
-    const nowOrder = (on.filter((s) => hasContent(s.key)).length ? on.filter((s) => hasContent(s.key)) : on).map((s) => s.key).join();
-    if (nowOrder && nowOrder !== was) { resequence(); return; }
+    if (signature(planSequence()) !== signature(state.sequence)) { resequence(); return; }
     if (state.sequence.length === 1 && !state.deadlines.size) {
       // A single slide stays on screen: refresh it in place.
       const fresh = makeSlide(state.sequence[0]);

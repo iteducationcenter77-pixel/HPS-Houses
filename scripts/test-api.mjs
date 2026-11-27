@@ -521,6 +521,40 @@ try {
     await call('slideshow.update', { settings: { slides: first.data.slides } });
   });
 
+  await step('slideshow: Latest results can show the latest N or chosen competitions in order', async () => {
+    const first = (await call('slideshow.get', {}, { auth: false })).data;
+    assert.deepEqual(first.results, { mode: 'latest', count: 1, ids: [] });
+    const a = (await call('competitions.add', { competition: { name: 'Screen A', type: 'Sports', competition_date: '2026-10-01', status: 'completed' } })).data;
+    const b = (await call('competitions.add', { competition: { name: 'Screen B', type: 'Cultural', competition_date: '2026-10-02', status: 'ongoing' } })).data;
+    const c = (await call('competitions.add', { competition: { name: 'Screen C', type: 'Cultural', competition_date: '2026-10-03', status: 'upcoming' } })).data;
+    const kid = (await call('students.add', { student: { name: 'Screen Kid', class: '5-A', roll_number: 77, house_id: orion.id } })).data;
+    for (const comp of [a, b]) {
+      assert.equal((await call('results.save', { competition_id: comp.id, results: [{ student_id: kid.id, position: 1, points_earned: 5, category: 'Junior' }] })).status, 200);
+    }
+    assert.equal((await call('slideshow.choices', {}, { auth: false })).status, 401);
+    const choices = (await call('slideshow.choices')).data;
+    assert.equal(choices.find((x) => x.id === b.id).results, 1);
+    assert.equal(choices.find((x) => x.id === c.id).results, 0);
+
+    // Chosen, in the admin's order: B (going on) before A; C has no results so it is skipped; junk ids are dropped.
+    const saved = await call('slideshow.update', { settings: { ...first, results: { mode: 'chosen', count: 99, ids: [b.id, c.id, a.id, b.id, '$bad id', 'no-such'] } } });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.data.results, { mode: 'chosen', count: 1, ids: [b.id, c.id, a.id, 'no-such'] });
+    const shown = (await call('slideshow.results', {}, { auth: false })).data;
+    assert.deepEqual(shown.map((x) => x.name), ['Screen B', 'Screen A']);
+    assert.equal(shown[0].winners[0].name, 'Screen Kid');
+
+    // Latest N: newest completed first.
+    await call('slideshow.update', { settings: { ...first, results: { mode: 'latest', count: 2, ids: [] } } });
+    const latest = (await call('slideshow.results', {}, { auth: false })).data;
+    assert.ok(latest.length >= 1 && latest.length <= 2);
+    assert.ok(latest.every((x) => x.status === 'completed'));
+
+    await call('slideshow.update', { settings: first });
+    for (const comp of [a, b, c]) await call('competitions.delete', { id: comp.id });
+    await call('students.delete', { id: kid.id });
+  });
+
   await step('page banners: editable, unsafe links refused', async () => {
     assert.equal(SITE_DEFAULTS.banners.news_image.startsWith('/images/'), true);
     const saved = await call('site.update', { section: 'banners', data: { ...SITE_DEFAULTS.banners, news_image: 'https://example.com/n.jpg' } });

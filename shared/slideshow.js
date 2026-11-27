@@ -7,7 +7,7 @@ export const SLIDE_TYPES = [
   { key: 'welcome', name: 'Welcome', text: 'School photo, name and tagline', seconds: 12 },
   { key: 'notices', name: 'Notices', text: 'Latest notices from the school office', seconds: 15 },
   { key: 'leaderboard', name: 'House leaderboard', text: 'Live house points and ranks — best with a countdown', seconds: 20 },
-  { key: 'results', name: 'Latest results', text: 'Winners of the latest competition, by category', seconds: 20 },
+  { key: 'results', name: 'Latest results', text: 'Competition winners by category — one competition after another', seconds: 20 },
   { key: 'houses', name: 'Four Houses', text: 'The four houses with their crests and mottos', seconds: 12 },
   { key: 'distribution', name: 'Points share', text: 'How the points are spread between the houses', seconds: 12 },
   { key: 'conduct', name: 'Bonus & penalty', text: 'Points given for discipline and conduct', seconds: 12 },
@@ -29,10 +29,16 @@ export const COUNTDOWN_CHOICES = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60];
 
 export const DEFAULT_COUNTDOWN_LABEL = 'Live points update in';
 
+// Which competitions the Latest results slide shows, one after another.
+export const RESULT_COUNTS = [1, 2, 3, 4, 5, 6, 8, 10];
+export const MAX_CHOSEN_RESULTS = 20;
+export const DEFAULT_RESULTS = { mode: 'latest', count: 1, ids: [] };
+
 export const DEFAULT_SLIDESHOW = {
   transition: 'mixed',
   show_clock: true,
   show_ticker: true,
+  results: DEFAULT_RESULTS,
   slides: SLIDE_TYPES.map((t) => ({
     key: t.key,
     enabled: true,
@@ -73,8 +79,15 @@ export function normalizeSlideshow(raw = {}) {
       slides.push({ ...d, enabled: !Array.isArray(src.slides) });
     }
   }
+  const r = src.results && typeof src.results === 'object' ? src.results : {};
+  const ids = [...new Set((Array.isArray(r.ids) ? r.ids : []).filter((id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)))].slice(0, MAX_CHOSEN_RESULTS);
   return {
     transition: TRANSITIONS.some((t) => t.key === src.transition) ? src.transition : DEFAULT_SLIDESHOW.transition,
+    results: {
+      mode: r.mode === 'chosen' ? 'chosen' : 'latest',
+      count: RESULT_COUNTS.includes(Number(r.count)) ? Number(r.count) : DEFAULT_RESULTS.count,
+      ids,
+    },
     show_clock: src.show_clock !== false,
     show_ticker: src.show_ticker !== false,
     slides,
