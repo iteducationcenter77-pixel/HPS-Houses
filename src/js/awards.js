@@ -197,7 +197,7 @@ function drawSettings(container) {
           <h4>${esc(info.name)} <span>${list.filter(counted).length} counted</span></h4>
           ${chosen ? `<button type="button" class="se-text-btn" data-auto="${g}">Use the automatic list</button>` : '<span class="aw-auto">Automatic</span>'}
         </div>
-        <p>${esc(info.text)} ${g === 'sports' ? 'Automatically: every competition of type Sports.' : 'Automatically: poem, essay, story, caption and news-report competitions.'}</p>
+        <p>${esc(info.text)} ${g === 'sports' ? 'Automatically: every competition of type Sports.' : 'Automatically: every writing competition (poem, essay, story, caption, handwriting, news reporting, newspaper…).'}</p>
         <ul>${list.map((c) => `
           <li><label><input type="checkbox" data-group="${g}" value="${esc(c.id)}"${counted(c) ? ' checked' : ''}>
             <span>${esc(c.name)}</span><small>${esc(c.type)}${c.results ? '' : ' · no results yet'}</small></label></li>`).join('')}</ul>

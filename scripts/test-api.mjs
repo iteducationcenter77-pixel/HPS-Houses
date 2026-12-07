@@ -572,6 +572,10 @@ try {
     await save(essay, [{ student_id: w2.id, category: 'Junior', position: 1, points_earned: 200 }, { student_id: w1.id, category: 'Junior', position: 3, points_earned: 100 }]);
     await save(sprint, [{ student_id: s1.id, category: 'Senior', position: 1, points_earned: 600 }]);
 
+    const { autoInGroup } = await import('../shared/awards.js');
+    const isWriting = (name) => autoInGroup('writing', { name, type: 'Cultural' });
+    assert.deepEqual(['Handwriting (Hindi)', 'Essay Writing (English)', 'Short Story', 'Story Completion', 'News Reporting', 'Newspaper', 'Caption Writing', 'Poem Writing'].filter((n) => !isWriting(n)), []);
+    assert.deepEqual(['READING (English)', 'Pencil Drawing', 'Painting (Sub-Junior)', 'Quiz', 'Drama'].filter(isWriting), []);
     const award = (data, key) => data.awards.find((a) => a.key === key);
     let data = (await call('awards.get')).data;
     assert.equal(data.awards.length, 8);
