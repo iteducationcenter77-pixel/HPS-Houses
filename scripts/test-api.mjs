@@ -575,7 +575,7 @@ try {
     const { autoInGroup } = await import('../shared/awards.js');
     const isWriting = (name) => autoInGroup('writing', { name, type: 'Cultural' });
     assert.deepEqual(['Handwriting (Hindi)', 'Essay Writing (English)', 'Short Story', 'Story Completion', 'News Reporting', 'Newspaper', 'Caption Writing', 'Poem Writing'].filter((n) => !isWriting(n)), []);
-    assert.deepEqual(['READING (English)', 'Pencil Drawing', 'Painting (Sub-Junior)', 'Quiz', 'Drama'].filter(isWriting), []);
+    assert.deepEqual(['READING (English)', 'Pencil Drawing', 'Painting (Sub-Junior)', 'Quiz', 'Drama', 'Assamese Poem Recitation'].filter(isWriting), []);
     const award = (data, key) => data.awards.find((a) => a.key === key);
     let data = (await call('awards.get')).data;
     assert.equal(data.awards.length, 8);

@@ -27,7 +27,7 @@ export const GROUPS = {
 
 // Suggested until the admin picks the competitions by hand.
 const WRITING_WORDS = /\b(\w*writ\w*|poem\w*|poetry|essays?|story|stories|captions?|news ?report\w*|newspapers?|articles?|slogans?|composition)\b/i;
-const NOT_WRITING = /reading|drawing|painting/i;
+const NOT_WRITING = /reading|recit|drawing|painting/i;
 
 /** Whether a competition belongs to a group when the admin has not chosen the list. */
 export function autoInGroup(group, comp) {
