@@ -555,6 +555,66 @@ try {
     await call('students.delete', { id: kid.id });
   });
 
+  await step('awards: admin-only, worked out from points, ties go to more 1st/2nd/3rd places, groups can be chosen', async () => {
+    assert.equal((await call('awards.get', {}, { auth: false })).status, 401);
+    assert.equal((await call('awards.settings', { settings: {} }, { auth: false })).status, 401);
+    const add = async (name, cls, roll) => (await call('students.add', { student: { name, class: cls, roll_number: roll, house_id: orion.id } })).data;
+    const w1 = await add('Award Writer One', '6', 81);
+    const w2 = await add('Award Writer Two', '7', 81);
+    const s1 = await add('Award Senior One', '9', 81);
+    const comp = async (name, type) => (await call('competitions.add', { competition: { name, type, competition_date: '2026-10-05' } })).data;
+    const poem = await comp('Award Poem Writing', 'Cultural');
+    const essay = await comp('Award Essay Writing', 'Cultural');
+    const sprint = await comp('Award Sprint', 'Sports');
+    const later = await comp('Award Not Yet Held', 'Cultural');
+    const save = async (c, results) => assert.equal((await call('results.save', { competition_id: c.id, results })).status, 200);
+    await save(poem, [{ student_id: w1.id, category: 'Junior', position: 1, points_earned: 400 }, { student_id: w2.id, category: 'Junior', position: 2, points_earned: 300 }]);
+    await save(essay, [{ student_id: w2.id, category: 'Junior', position: 1, points_earned: 200 }, { student_id: w1.id, category: 'Junior', position: 3, points_earned: 100 }]);
+    await save(sprint, [{ student_id: s1.id, category: 'Senior', position: 1, points_earned: 600 }]);
+
+    const award = (data, key) => data.awards.find((a) => a.key === key);
+    let data = (await call('awards.get')).data;
+    assert.equal(data.awards.length, 8);
+    assert.ok(data.progress.waiting.some((c) => c.name === 'Award Not Yet Held'));
+    // W1 and W2 both have 500 points and one 1st place — W2 wins on more 2nd places.
+    const writing = award(data, 'writing-junior');
+    assert.deepEqual(writing.winners.map((w) => [w.name, w.points, w.firsts, w.seconds, w.thirds]), [['Award Writer Two', 500, 1, 1, 0]]);
+    assert.match(writing.tie_note, /2nd places/);
+    assert.equal(writing.runners_up[0].name, 'Award Writer One');
+    assert.equal(award(data, 'merit-junior').winners[0].name, 'Award Writer Two');
+    assert.deepEqual(award(data, 'talent').winners.map((w) => w.name), ['Award Senior One']);
+    assert.deepEqual(award(data, 'sports').winners.map((w) => w.name), ['Award Senior One']);
+    assert.equal(award(data, 'merit-senior').winners[0].entries[0].competition, 'Award Sprint');
+    assert.equal(award(data, 'writing-senior').winners.some((w) => w.name === 'Award Senior One'), false, 'sports do not count for writing');
+    assert.equal(data.groups.writing.competitions.find((c) => c.id === poem.id).suggested, true);
+    assert.equal(data.groups.sports.competitions.find((c) => c.id === poem.id).counted, false);
+
+    // The admin picks which competitions count: only the poem for writing, nothing for sports.
+    const saved = await call('awards.settings', { settings: { event_name: '  Test Fest  ', writing_ids: [poem.id, '$bad', poem.id], sports_ids: [] } });
+    assert.equal(saved.status, 200, JSON.stringify(saved));
+    data = saved.data;
+    assert.deepEqual(data.settings, { event_name: 'Test Fest', writing_ids: [poem.id], sports_ids: [] });
+    assert.deepEqual(award(data, 'writing-junior').winners.map((w) => w.name), ['Award Writer One']);
+    assert.equal(award(data, 'writing-junior').tie_note, '');
+    assert.equal(award(data, 'sports').winners.length, 0);
+    assert.equal(data.groups.sports.automatic, false);
+
+    // Joint winners when level on points and on 1st, 2nd and 3rd places.
+    await save(essay, [{ student_id: w2.id, category: 'Junior', position: 1, points_earned: 200 }, { student_id: w1.id, category: 'Junior', position: 2, points_earned: 100 }]);
+    await save(poem, [{ student_id: w1.id, category: 'Junior', position: 1, points_earned: 400 }, { student_id: w2.id, category: 'Junior', position: 2, points_earned: 300 }]);
+    await call('awards.settings', { settings: { writing_ids: null, sports_ids: null } });
+    data = (await call('awards.get')).data;
+    assert.equal(data.event_name, 'Galactica 2k26', 'back to the default name');
+    const joint = award(data, 'writing-junior');
+    assert.deepEqual(joint.winners.map((w) => w.name).sort(), ['Award Writer One', 'Award Writer Two']);
+    assert.equal(joint.joint, true);
+    assert.equal((await call('awards.settings', { settings: 'nope' })).status, 400);
+
+    await db.collection('admin_settings').deleteOne({ _id: 'awards' });
+    for (const c of [poem, essay, sprint, later]) await call('competitions.delete', { id: c.id });
+    for (const s of [w1, w2, s1]) await call('students.delete', { id: s.id });
+  });
+
   await step('page banners: editable, unsafe links refused', async () => {
     assert.equal(SITE_DEFAULTS.banners.news_image.startsWith('/images/'), true);
     const saved = await call('site.update', { section: 'banners', data: { ...SITE_DEFAULTS.banners, news_image: 'https://example.com/n.jpg' } });

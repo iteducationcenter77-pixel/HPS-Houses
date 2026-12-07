@@ -14,6 +14,7 @@ import { renderStudentsPage } from './js/students.js';
 import { renderCompetitionsPage } from './js/competitions.js';
 import { renderPointsPage } from './js/points.js';
 import { renderSlideshowPage, hasUnsavedSlideshowChanges } from './js/slideshow.js';
+import { renderAwardsPage } from './js/awards.js';
 import { showToast, loadSchoolLogo } from './js/utils.js';
 import { api } from './js/api.js';
 import { renderWebsitePage, hasUnsavedWebsiteChanges, forgetWebsiteEditor } from './js/site-editor.js';
@@ -163,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Update title
     const titles = {
       dashboard: 'Dashboard', website: 'Website', enquiries: 'Enquiries', houses: 'Houses',
-      students: 'Students', competitions: 'Competitions', points: 'Bonus & Penalty', slideshow: 'Slideshow', settings: 'Settings',
+      students: 'Students', competitions: 'Competitions', points: 'Bonus & Penalty', slideshow: 'Slideshow', awards: 'Awards', settings: 'Settings',
     };
     document.getElementById('page-title').textContent = titles[page] || 'Dashboard';
 
@@ -184,6 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'competitions': renderCompetitionsPage(content, openModal); break;
       case 'points': renderPointsPage(content); break;
       case 'slideshow': renderSlideshowPage(content); break;
+      case 'awards': renderAwardsPage(content); break;
       case 'settings': renderSettingsPage(content, openModal); break;
       default: renderDashboardPage(content);
     }

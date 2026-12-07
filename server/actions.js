@@ -6,6 +6,8 @@ import crypto from 'node:crypto';
 import { HttpError, toClient } from './db.js';
 import { getSiteContent, saveSection, resetSection } from './site-content.js';
 import { storeImage, mediaIdsIn, pruneMedia, mediaUsage } from './media.js';
+import { computeAwards } from './awards.js';
+import { normalizeAwardSettings } from '../shared/awards.js';
 import { CATEGORY_NAMES, GENERAL_CATEGORY, FORMATS } from '../shared/categories.js';
 import { normalizeSlideshow } from '../shared/slideshow.js';
 import {
@@ -288,6 +290,25 @@ export const actions = {
   },
 
   // Bonus (+) and penalty (−) points given straight to a house, e.g. for discipline. Newest first.
+  // ---- Event awards (admin only until they are announced) ----
+
+  'awards.get': {
+    admin: true,
+    async run(db) {
+      return computeAwards(db);
+    },
+  },
+
+  'awards.settings': {
+    admin: true,
+    async run(db, params) {
+      if (!params.settings || typeof params.settings !== 'object') throw new HttpError(400, 'Award settings are invalid');
+      const settings = normalizeAwardSettings(params.settings);
+      await db.collection('admin_settings').updateOne({ _id: 'awards' }, { $set: { settings, updated_at: now() } }, { upsert: true });
+      return computeAwards(db);
+    },
+  },
+
   'points.list': {
     async run(db) {
       const [list, houses] = await Promise.all([
