@@ -9,7 +9,7 @@ let housesCache = [];
 
 export async function getHouses() {
   try {
-    housesCache = await api('houses.list');
+    housesCache = await api('houses.list', { all: true }); // all: points too, even while hidden from the website
   } catch (err) {
     console.error(err);
     housesCache = [];

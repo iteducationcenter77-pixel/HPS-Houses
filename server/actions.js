@@ -189,6 +189,28 @@ async function withWinners(db, comps, housesById) {
   });
 }
 
+// ── Live scores on the public website ──
+// The admin can hide house points, ranks, results and bonus/penalty points from the website and the
+// corridor screen (e.g. before the final announcement). The admin panel asks with { all: true }, which
+// counts only for a signed-in admin, so a visitor never gets them while they are hidden.
+
+const SCORES_ID = 'public_scores';
+
+async function scoresShown(db) {
+  const doc = await db.collection('admin_settings').findOne({ _id: SCORES_ID });
+  return doc?.show !== false;
+}
+
+async function hideScores(db, params, ctx) {
+  if (await scoresShown(db)) return false;
+  return !(params?.all === true && ctx?.request && (await isAdminRequest(db, ctx.request)));
+}
+
+/** Houses without points, in name order, so nothing hints at who is ahead. */
+const housesWithoutScores = (houses) => houses
+  .map(({ total_points, ...h }) => ({ ...toClient(h), scores_hidden: true }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
 // ── Actions ──
 // `admin: true` actions require a signed-in admin; the rest are public.
 
@@ -196,8 +218,13 @@ export const actions = {
   // ---- Public ----
 
   'dashboard.get': {
-    async run(db) {
+    async run(db, params, ctx) {
       const houses = await db.collection('houses').find().sort({ total_points: -1, name: 1 }).toArray();
+      if (await hideScores(db, params, ctx)) {
+        const upcoming = await db.collection('competitions')
+          .find({ status: { $in: ['upcoming', 'ongoing'] } }).sort({ competition_date: 1 }).limit(5).toArray();
+        return { houses: housesWithoutScores(houses), results: [], upcoming: upcoming.map(toClient), adjustments: [], scores_hidden: true };
+      }
       const housesById = new Map(houses.map((h) => [h._id, h]));
 
       // The Houses page shows the latest two results in full; older ones come from results.archive.
@@ -221,7 +248,8 @@ export const actions = {
 
   // Every completed competition with its winners, newest first — the searchable list of past results.
   'results.archive': {
-    async run(db) {
+    async run(db, params, ctx) {
+      if (await hideScores(db, params, ctx)) return [];
       const houses = await db.collection('houses').find({}, { projection: { name: 1 } }).toArray();
       const completed = await db.collection('competitions')
         .find({ status: 'completed' }, { projection: { name: 1, type: 1, competition_date: 1, description: 1, created_at: 1 } })
@@ -240,7 +268,8 @@ export const actions = {
 
   // The competitions the screen's Latest results slide shows, in order, with their winners.
   'slideshow.results': {
-    async run(db) {
+    async run(db, params, ctx) {
+      if (await hideScores(db, params, ctx)) return [];
       const doc = await db.collection('admin_settings').findOne({ _id: 'slideshow' });
       const { results: pick } = normalizeSlideshow(doc?.settings);
       const houses = await db.collection('houses').find().toArray();
@@ -309,8 +338,28 @@ export const actions = {
     },
   },
 
-  'points.list': {
+  // Admin switch: show or hide live points and results on the website and the corridor screen.
+  'scores.visibility': {
+    admin: true,
     async run(db) {
+      const doc = await db.collection('admin_settings').findOne({ _id: SCORES_ID });
+      return { show: doc?.show !== false, updated_at: doc?.updated_at || null };
+    },
+  },
+
+  'scores.setVisibility': {
+    admin: true,
+    async run(db, params) {
+      if (typeof params.show !== 'boolean') throw new HttpError(400, 'Choose show or hide');
+      const updated_at = now();
+      await db.collection('admin_settings').updateOne({ _id: SCORES_ID }, { $set: { show: params.show, updated_at } }, { upsert: true });
+      return { show: params.show, updated_at };
+    },
+  },
+
+  'points.list': {
+    async run(db, params, ctx) {
+      if (await hideScores(db, params, ctx)) return [];
       const [list, houses] = await Promise.all([
         db.collection('point_adjustments').find().sort({ date: -1, created_at: -1 }).limit(500).toArray(),
         houseMap(db),
@@ -354,8 +403,9 @@ export const actions = {
   },
 
   'houses.list': {
-    async run(db) {
+    async run(db, params, ctx) {
       const houses = await db.collection('houses').find().sort({ total_points: -1, name: 1 }).toArray();
+      if (await hideScores(db, params, ctx)) return housesWithoutScores(houses);
       return houses.map(toClient);
     },
   },

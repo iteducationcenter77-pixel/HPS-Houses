@@ -157,6 +157,22 @@
 }
 .nav-badge[hidden] { display: none; }
 
+/* ── Dashboard: live points on the website switch ── */
+.live-switch {
+  display: flex; align-items: center; gap: var(--space-lg); margin-bottom: var(--space-xl);
+  padding: var(--space-lg) var(--space-xl); border-radius: var(--radius-lg);
+  background: var(--primary-light); border: 1px solid var(--border);
+}
+.live-switch-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); }
+.live-switch[data-state="on"] .live-switch-dot { background: var(--success); box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.18); }
+.live-switch[data-state="off"] { border-color: rgba(231, 76, 60, 0.45); }
+.live-switch[data-state="off"] .live-switch-dot { background: var(--danger, #e74c3c); box-shadow: 0 0 0 4px rgba(231, 76, 60, 0.18); }
+.live-switch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.live-switch-text strong { color: var(--white); font-size: var(--font-base); }
+.live-switch-text span { color: var(--text-secondary); font-size: var(--font-sm); line-height: 1.45; }
+.live-switch .ss-switch { flex: none; }
+@media (max-width: 600px) { .live-switch { gap: var(--space-md); padding: var(--space-md) var(--space-lg); } }
+
 /* ── Dashboard shortcuts ── */
 .quick-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-md); }
 .quick-link {

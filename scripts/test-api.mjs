@@ -619,6 +619,48 @@ try {
     for (const s of [w1, w2, s1]) await call('students.delete', { id: s.id });
   });
 
+  await step('live points switch: hides points, ranks, results and bonus/penalty from the website; admin panel still sees all', async () => {
+    assert.equal((await call('scores.visibility', {}, { auth: false })).status, 401);
+    assert.equal((await call('scores.setVisibility', { show: false }, { auth: false })).status, 401);
+    assert.equal((await call('scores.visibility')).data.show, true, 'shown until the admin hides them');
+    assert.equal((await call('scores.setVisibility', { show: 'no' })).status, 400);
+    const adj = (await call('points.add', { adjustment: { house_id: orion.id, points: 5, reason: 'Switch test', date: '2026-10-01' } })).data;
+    assert.ok((await call('houses.list', {}, { auth: false })).data.every((h) => typeof h.total_points === 'number'));
+    assert.ok((await call('points.list', {}, { auth: false })).data.length > 0);
+
+    assert.equal((await call('scores.setVisibility', { show: false })).data.show, false);
+    assert.equal((await call('scores.visibility')).data.show, false);
+    const hiddenHouses = (list) => {
+      assert.equal(list.length, 4);
+      assert.ok(list.every((h) => !('total_points' in h) && h.scores_hidden === true && h.name));
+      assert.deepEqual(list.map((h) => h.name), list.map((h) => h.name).sort((a, b) => a.localeCompare(b)), 'name order, no ranking');
+    };
+    // Visitors — and a signed-in admin browsing the website — see no points.
+    for (const auth of [false, true]) {
+      hiddenHouses((await call('houses.list', {}, { auth })).data);
+      const dash = (await call('dashboard.get', {}, { auth })).data;
+      assert.equal(dash.scores_hidden, true);
+      hiddenHouses(dash.houses);
+      assert.deepEqual([dash.results, dash.adjustments], [[], []]);
+      assert.ok(Array.isArray(dash.upcoming));
+      assert.deepEqual((await call('results.archive', {}, { auth })).data, []);
+      assert.deepEqual((await call('slideshow.results', {}, { auth })).data, []);
+      assert.deepEqual((await call('points.list', {}, { auth })).data, []);
+    }
+    // Asking for everything only works with an admin session.
+    hiddenHouses((await call('houses.list', { all: true }, { auth: false })).data);
+    assert.deepEqual((await call('points.list', { all: true }, { auth: false })).data, []);
+    assert.ok((await call('houses.list', { all: true })).data.every((h) => typeof h.total_points === 'number'));
+    assert.ok((await call('points.list', { all: true })).data.some((a) => a.id === adj.id));
+    assert.ok((await call('dashboard.get', { all: true })).data.houses.every((h) => typeof h.total_points === 'number'));
+
+    await call('scores.setVisibility', { show: true });
+    assert.ok((await call('houses.list', {}, { auth: false })).data.every((h) => typeof h.total_points === 'number'));
+    assert.equal((await call('dashboard.get', {}, { auth: false })).data.scores_hidden, undefined);
+    await call('points.delete', { id: adj.id });
+    await db.collection('admin_settings').deleteOne({ _id: 'public_scores' });
+  });
+
   await step('page banners: editable, unsafe links refused', async () => {
     assert.equal(SITE_DEFAULTS.banners.news_image.startsWith('/images/'), true);
     const saved = await call('site.update', { section: 'banners', data: { ...SITE_DEFAULTS.banners, news_image: 'https://example.com/n.jpg' } });

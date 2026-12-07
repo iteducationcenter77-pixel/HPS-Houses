@@ -114,7 +114,7 @@ export function renderPointsPage(container) {
 
   const load = async () => {
     try {
-      [houses, list] = await Promise.all([getHouses(), api('points.list')]);
+      [houses, list] = await Promise.all([getHouses(), api('points.list', { all: true })]);
     } catch (err) {
       showToast(err.message || 'Could not load points', 'error');
       return;

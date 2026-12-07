@@ -15,18 +15,24 @@ const FALLBACK_HOUSES = [
   { name: 'Spartans', color_hex: '#3498db', motto: 'Courage and Honor', total_points: 0 },
 ];
 
+// While the school keeps the scores hidden, the houses come without points: no ranks, no leader.
+const scoresHidden = (houses) => houses.some((h) => h.scores_hidden);
+
 function houseColumns(houses) {
-  const sorted = [...houses].sort((a, b) => (b.total_points || 0) - (a.total_points || 0));
-  const leader = sorted[0]?.total_points > 0 ? sorted[0].name : null;
+  const hidden = scoresHidden(houses);
+  const sorted = hidden ? houses : [...houses].sort((a, b) => (b.total_points || 0) - (a.total_points || 0));
+  const leader = !hidden && sorted[0]?.total_points > 0 ? sorted[0].name : null;
   return sorted.map((h, i) => `
     <a class="house-col" href="/houses" style="--hc:${esc(/^#[0-9a-f]{6}$/i.test(h.color_hex) ? h.color_hex : '#e9b949')}">
-      <span class="house-col-rank">${pad2(i + 1)}</span>
+      ${hidden ? '' : `<span class="house-col-rank">${pad2(i + 1)}</span>`}
       <span class="house-col-glow"></span>
       <span class="house-col-body">
         ${h.name === leader ? `<span class="house-col-lead">${icon('Trophy')} Leading</span>` : ''}
         <span class="house-col-name">${esc(h.name)}</span>
         <span class="house-col-motto">${esc(h.motto || '')}</span>
-        <span class="house-col-points"><strong data-count="${Number(h.total_points) || 0}">0</strong> pts</span>
+        ${hidden
+          ? '<span class="house-col-points">Results soon</span>'
+          : `<span class="house-col-points"><strong data-count="${Number(h.total_points) || 0}">0</strong> pts</span>`}
       </span>
     </a>`).join('');
 }
@@ -141,7 +147,7 @@ export function render(site) {
       <div class="wrap">
         <div class="split-head">
           ${sectionHead({ kicker: 'The house system', title: houses.heading, text: houses.text, light: true })}
-          <a class="ui-btn ui-btn--gold" href="/houses" data-reveal data-magnetic><span>Live leaderboard</span>${icon('Trophy')}</a>
+          <a class="ui-btn ui-btn--gold" href="/houses" id="home-houses-link" data-reveal data-magnetic><span>Live leaderboard</span>${icon('Trophy')}</a>
         </div>
         <div class="house-cols" id="home-houses" data-stagger>${houseColumns(FALLBACK_HOUSES)}</div>
       </div>
@@ -220,6 +226,7 @@ export async function mount(root, { initHorizontal }) {
   const houses = await Promise.race([housesPromise, new Promise((r) => setTimeout(() => r(null), 2500))]);
   if (Array.isArray(houses) && houses.length) {
     root.querySelector('#home-houses').innerHTML = houseColumns(houses);
+    if (scoresHidden(houses)) root.querySelector('#home-houses-link span').textContent = 'Meet the houses';
   }
   initHorizontal(root.querySelector('#campus'));
 }

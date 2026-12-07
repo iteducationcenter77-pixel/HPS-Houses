@@ -194,6 +194,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // Admin Dashboard
   async function renderDashboardPage(container) {
     container.innerHTML = `
+      <div class="live-switch" id="live-switch" data-state="loading">
+        <span class="live-switch-dot" aria-hidden="true"></span>
+        <div class="live-switch-text">
+          <strong>Live points on the website</strong>
+          <span id="live-switch-note">Checking…</span>
+        </div>
+        <label class="ss-switch"><input type="checkbox" id="live-switch-input" disabled aria-label="Show live points and results on the website"><span></span></label>
+      </div>
       <div class="stats-grid" id="admin-stats">
         <div class="stat-card orion">
           <div class="stat-label">Orion Points</div>
@@ -230,6 +238,32 @@ document.addEventListener('DOMContentLoaded', () => {
     container.onclick = (e) => {
       const go = e.target.closest('[data-go]');
       if (go) navigateTo(go.dataset.go, { section: go.dataset.section });
+    };
+
+    // Live points switch: hides points, ranks, results and bonus/penalty from visitors.
+    const liveBox = container.querySelector('#live-switch');
+    const liveInput = container.querySelector('#live-switch-input');
+    const showLive = (show) => {
+      liveInput.checked = show;
+      liveBox.dataset.state = show ? 'on' : 'off';
+      container.querySelector('#live-switch-note').textContent = show
+        ? 'On — visitors see house points, ranks, results and bonus/penalty points on the website and the corridor screen.'
+        : 'Off — visitors see only the houses and upcoming competitions. You still see everything here in the admin panel.';
+    };
+    api('scores.visibility').then((v) => { showLive(v.show); liveInput.disabled = false; })
+      .catch(() => { container.querySelector('#live-switch-note').textContent = 'Could not load this setting. Please refresh.'; });
+    liveInput.onchange = async () => {
+      const show = liveInput.checked;
+      liveInput.disabled = true;
+      try {
+        await api('scores.setVisibility', { show });
+        showLive(show);
+        showToast(show ? 'Live points are now shown on the website' : 'Live points are now hidden from the website', 'success');
+      } catch (err) {
+        liveInput.checked = !show;
+        showToast(err.message || 'Could not change this setting', 'error');
+      }
+      liveInput.disabled = false;
     };
 
     // Load stats

@@ -61,6 +61,9 @@ const localDate = (s) => {
 };
 const daysUntil = (s) => Math.round((localDate(s) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
 const houses = () => [...(state.dash?.houses || [])].sort((a, b) => (b.total_points || 0) - (a.total_points || 0) || a.name.localeCompare(b.name));
+// While the school keeps the scores hidden, slides about points and results step aside.
+const SCORE_SLIDES = new Set(['leaderboard', 'results', 'distribution', 'conduct']);
+const scoresHidden = () => Boolean(state.dash?.scores_hidden);
 const houseByName = (name) => (state.dash?.houses || []).find((h) => h.name === name);
 const crest = (h, cls = '') => {
   const logo = imageUrl(h?.logo_url);
@@ -256,7 +259,12 @@ const RENDER = {
         <h2 class="sx-title" data-in>${esc(s.heading || 'Four Houses. One Spirit.')}</h2>
       </div>
       <div class="sx-pillars">
-        ${list.map((h, i) => `
+        ${list.map((h, i) => scoresHidden() ? `
+          <article class="sx-pillar" style="--hc:${hex(h.color_hex)}" data-in>
+            ${crest(h, 'sx-crest--lg')}
+            <h3>${esc(h.name)}</h3>
+            <p>${esc(h.motto || '')}</p>
+          </article>` : `
           <article class="sx-pillar${i === 0 && h.total_points ? ' is-leader' : ''}" style="--hc:${hex(h.color_hex)}" data-in>
             <span class="sx-pillar-no">${pad2(i + 1)}</span>
             ${crest(h, 'sx-crest--lg')}
@@ -486,7 +494,7 @@ async function loadSettings() {
 
 /** The running order: enabled slides with something to show; Latest results gets one turn per competition. */
 function planSequence() {
-  const on = state.settings.slides.filter((s) => s.enabled && (!ONLY || s.key === ONLY));
+  const on = state.settings.slides.filter((s) => s.enabled && (!ONLY || s.key === ONLY) && !(scoresHidden() && SCORE_SLIDES.has(s.key)));
   const withContent = on.filter((s) => hasContent(s.key));
   const base = withContent.length ? withContent : on.length ? on : [{ key: 'welcome', seconds: 12, countdown: 0 }];
   const results = resultList().length;

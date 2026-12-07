@@ -795,6 +795,11 @@ body.menu-open .site-head .menu-btn { border-color: rgba(255, 255, 255, 0.35); }
 .hz-bar { height: 6px; margin-top: 16px; border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
 .hz-bar span { display: block; height: 100%; border-radius: inherit; background: var(--hc); }
 .hz-behind { margin-top: 10px; font-size: 0.8rem; color: rgba(255, 255, 255, 0.55); }
+/* Points hidden by the school: just the houses, centred */
+.hz-card--plain { align-items: center; text-align: center; padding-top: 30px; }
+.hz-card--plain .hz-crest { margin-top: 0; }
+.hz-card--plain .hz-motto { min-height: 0; }
+section.blk[hidden] { display: none; }
 @media (max-width: 1024px) { .hz-standings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .hz-standings { grid-template-columns: minmax(0, 1fr); } }
 

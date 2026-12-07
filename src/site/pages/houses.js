@@ -42,6 +42,20 @@ function standings(houses, adjustments = []) {
   }).join('');
 }
 
+/** While the school keeps the scores hidden: the four houses only — no points, ranks or leader. */
+function housesOnly(houses) {
+  if (!houses.length) return '<p class="hz-empty hz-empty--dark">The houses will appear here soon.</p>';
+  return houses.map((h) => {
+    const logo = imageUrl(h.logo_url);
+    return `
+      <article class="hz-card hz-card--plain" style="--hc:${hex(h.color_hex)}">
+        <div class="hz-crest">${logo ? `<img src="${esc(logo)}" alt="">` : `<span>${esc((h.name || '?').charAt(0))}</span>`}</div>
+        <h3 class="hz-name">${esc(h.name)}</h3>
+        <p class="hz-motto">${esc(h.motto || '')}</p>
+      </article>`;
+  }).join('');
+}
+
 function distribution(houses) {
   const total = houses.reduce((s, h) => s + (Number(h.total_points) || 0), 0);
   if (!total) {
@@ -367,6 +381,17 @@ export async function mount(root) {
   const data = await Promise.race([dataPromise, new Promise((r) => setTimeout(() => r(null), 6000))]);
   const houses = data?.houses || [];
   const adjustments = data?.adjustments || [];
+  if (data?.scores_hidden) {
+    // Points and results are hidden until the school announces them: show the houses and what is coming up.
+    root.querySelector('#leaderboard .split-head').innerHTML = sectionHead({
+      kicker: 'The four houses', title: 'Points are hidden for now', light: true,
+      text: 'The house standings and competition results will be announced soon. Stay tuned!',
+    });
+    root.querySelector('#hz-standings').innerHTML = housesOnly(houses);
+    for (const sel of ['.hz-share', '#results', '#bonus-penalty', '#past-results']) root.querySelector(sel).hidden = true;
+    root.querySelector('#hz-upcoming').innerHTML = upcoming(data.upcoming || []);
+    return;
+  }
   root.querySelector('#hz-standings').innerHTML = data ? standings(houses, adjustments) : '<p class="hz-empty hz-empty--dark">The leaderboard is unavailable right now. Please try again shortly.</p>';
   root.querySelector('#hz-share').innerHTML = distribution(houses);
   root.querySelector('#hz-results').innerHTML = results(data?.results || [], houses);
