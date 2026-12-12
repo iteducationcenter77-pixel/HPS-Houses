@@ -327,7 +327,7 @@ const RENDER = {
             return `
               <li class="${bonus ? 'is-bonus' : 'is-penalty'}" style="--hc:${hex(h?.color_hex)}" data-in>
                 <span class="sx-ct-pts">${bonus ? '+' : '−'}${Math.abs(a.points)}</span>
-                <span class="sx-ct-what"><strong>${esc(a.reason)}</strong><small><i></i>${esc(a.house)} · ${bonus ? 'Bonus' : 'Penalty'}</small></span>
+                <span class="sx-ct-what"><strong>${bonus ? esc(a.reason) : 'Penalty points'}</strong><small><i></i>${esc(a.house)} · ${bonus ? 'Bonus' : 'Penalty'}</small></span>
                 <time>${esc(formatDate(a.date))}</time>
               </li>`;
           }).join('') || '<li class="sx-empty" data-in>No bonus or penalty points yet.</li>'}
