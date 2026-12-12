@@ -206,6 +206,15 @@ async function hideScores(db, params, ctx) {
   return !(params?.all === true && ctx?.request && (await isAdminRequest(db, ctx.request)));
 }
 
+/**
+ * Bonus/penalty entry as a visitor may see it. A penalty's reason can name a student, so visitors get only
+ * the house, points and date; the reason stays saved and the admin panel still shows it.
+ */
+const PUBLIC_PENALTY_FIELDS = ['id', 'house_id', 'house', 'houses', 'points', 'date', 'created_at'];
+const publicAdjustment = (a) => (a.points < 0
+  ? Object.fromEntries(PUBLIC_PENALTY_FIELDS.filter((k) => k in a).map((k) => [k, a[k]]))
+  : a);
+
 /** Houses without points, in name order, so nothing hints at who is ahead. */
 const housesWithoutScores = (houses) => houses
   .map(({ total_points, ...h }) => ({ ...toClient(h), scores_hidden: true }))
@@ -241,7 +250,7 @@ export const actions = {
         houses: houses.map(toClient),
         results,
         upcoming: upcoming.map(toClient),
-        adjustments: adjustments.map((a) => ({ ...toClient(a), house: housesById.get(a.house_id)?.name || '' })),
+        adjustments: adjustments.map((a) => publicAdjustment({ ...toClient(a), house: housesById.get(a.house_id)?.name || '' })),
       };
     },
   },
@@ -360,11 +369,13 @@ export const actions = {
   'points.list': {
     async run(db, params, ctx) {
       if (await hideScores(db, params, ctx)) return [];
-      const [list, houses] = await Promise.all([
+      const [list, houses, admin] = await Promise.all([
         db.collection('point_adjustments').find().sort({ date: -1, created_at: -1 }).limit(500).toArray(),
         houseMap(db),
+        params?.all === true && ctx?.request ? isAdminRequest(db, ctx.request) : false,
       ]);
-      return list.map((a) => ({ ...toClient(a), houses: houseRef(houses.get(a.house_id)) }));
+      const entries = list.map((a) => ({ ...toClient(a), houses: houseRef(houses.get(a.house_id)) }));
+      return admin ? entries : entries.map(publicAdjustment);
     },
   },
 

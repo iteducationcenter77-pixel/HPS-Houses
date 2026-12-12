@@ -489,8 +489,13 @@ try {
     assert.equal(now.Orion - before.Orion, 25);
     assert.equal(now.Titans - before.Titans, 17);
     const pub = (await call('dashboard.get', {}, { auth: false })).data.adjustments;
-    assert.deepEqual(pub.slice(0, 2).map((a) => [a.house, a.points, a.reason]), [['Titans', -3, 'Late coming'], ['Orion', 5, 'Discipline in assembly']]);
-    assert.equal((await call('points.list', {}, { auth: false })).data.length, pub.length);
+    // A penalty's reason (it may name a student) is never sent to visitors; the admin still gets it.
+    assert.deepEqual(pub.slice(0, 2).map((a) => [a.house, a.points, a.reason]), [['Titans', -3, undefined], ['Orion', 5, 'Discipline in assembly']]);
+    const pubList = (await call('points.list', {}, { auth: false })).data;
+    assert.equal(pubList.length, pub.length);
+    assert.ok(pubList.every((a) => a.points > 0 || !('reason' in a)));
+    assert.ok((await call('points.list', { all: true }, { auth: false })).data.every((a) => a.points > 0 || !('reason' in a)));
+    assert.equal((await call('points.list', { all: true })).data.find((a) => a.id === penalty.data.id).reason, 'Late coming');
 
     await call('points.delete', { id: bonus.data.id });
     await call('points.delete', { id: penalty.data.id });

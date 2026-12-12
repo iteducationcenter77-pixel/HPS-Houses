@@ -170,7 +170,7 @@ function adjustmentRow(a, houses) {
     <li class="hz-adj-item ${bonus ? 'is-bonus' : 'is-penalty'}" style="--hc:${color}">
       <span class="hz-adj-pts">${bonus ? '+' : '−'}${Math.abs(a.points)}</span>
       <span class="hz-adj-what">
-        <strong>${esc(a.reason)}</strong>
+        <strong>${bonus ? esc(a.reason) : 'Penalty points'}</strong>
         <small><i></i>${esc(a.house)} · ${bonus ? 'Bonus' : 'Penalty'}</small>
       </span>
       <time>${esc(formatDate(a.date))}</time>
